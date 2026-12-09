@@ -39,7 +39,11 @@ export function getNewsletterProvider(): NewsletterProvider {
 }
 
 // Sync pending subscribers; called by cron route (AC-8.3.2)
-export async function syncPendingSubscribers(payload: any, limit = 50): Promise<number> {
+export async function syncPendingSubscribers(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  payload: any,
+  limit = 50,
+): Promise<number> {
   const provider = getNewsletterProvider()
   if (provider.name === 'null') return 0
   const { docs } = await payload.find({

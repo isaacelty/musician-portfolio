@@ -1,26 +1,47 @@
 import Link from 'next/link'
-import { getPayloadClient } from '@/lib/payload'
+import { getPayloadSafe } from '@/lib/payload'
 import { getSiteSettings } from '@/lib/site'
 import { ReleaseCard, type ReleaseCardData } from '@/components/site/ReleaseCard'
 
 export const revalidate = 3600
 
+type PressQuote = { id: string | number; quote: string; sourceName: string }
+
 export default async function HomePage() {
-  const payload = await getPayloadClient()
   const settings = await getSiteSettings()
+  const payload = await getPayloadSafe()
 
-  const [{ docs: featured }, { docs: latest }, { docs: quotes }] = await Promise.all([
-    payload.find({
-      collection: 'releases',
-      where: { and: [{ _status: { equals: 'published' } }, { featured: { equals: true } }] },
-      limit: 3,
-      sort: '-year',
-    }),
-    payload.find({ collection: 'releases', where: { _status: { equals: 'published' } }, limit: 6, sort: '-year' }),
-    payload.find({ collection: 'pressQuotes', where: { _status: { equals: 'published' } }, limit: 3, sort: 'sortOrder' }),
-  ])
+  let cards: ReleaseCardData[] = []
+  let quotes: PressQuote[] = []
 
-  const cards = (featured.length ? featured : latest) as unknown as ReleaseCardData[]
+  if (payload) {
+    try {
+      const [{ docs: featured }, { docs: latest }, { docs: fetchedQuotes }] = await Promise.all([
+        payload.find({
+          collection: 'releases',
+          where: { and: [{ _status: { equals: 'published' } }, { featured: { equals: true } }] },
+          limit: 3,
+          sort: '-year',
+        }),
+        payload.find({
+          collection: 'releases',
+          where: { _status: { equals: 'published' } },
+          limit: 6,
+          sort: '-year',
+        }),
+        payload.find({
+          collection: 'pressQuotes',
+          where: { _status: { equals: 'published' } },
+          limit: 3,
+          sort: 'sortOrder',
+        }),
+      ])
+      cards = (featured.length ? featured : latest) as unknown as ReleaseCardData[]
+      quotes = fetchedQuotes as unknown as PressQuote[]
+    } catch {
+      // DB query failed — render page without dynamic content
+    }
+  }
 
   return (
     <>
@@ -59,23 +80,25 @@ export default async function HomePage() {
       </section>
 
       {/* FEATURED WORK (AC-1.2.1) */}
-      <section aria-labelledby="featured-heading" className="mx-auto max-w-6xl px-4 py-16">
-        <div className="flex items-baseline justify-between">
-          <h2 id="featured-heading" className="font-display text-3xl font-bold">
-            Featured work
-          </h2>
-          <Link href="/work" className="text-sm text-accent-soft hover:underline">
-            All releases →
-          </Link>
-        </div>
-        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {cards.map((r) => (
-            <div key={r.id} className="reveal">
-              <ReleaseCard release={r} />
-            </div>
-          ))}
-        </div>
-      </section>
+      {cards.length > 0 && (
+        <section aria-labelledby="featured-heading" className="mx-auto max-w-6xl px-4 py-16">
+          <div className="flex items-baseline justify-between">
+            <h2 id="featured-heading" className="font-display text-3xl font-bold">
+              Featured work
+            </h2>
+            <Link href="/work" className="text-sm text-accent-soft hover:underline">
+              All releases →
+            </Link>
+          </div>
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {cards.map((r) => (
+              <div key={r.id} className="reveal">
+                <ReleaseCard release={r} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* PRESS QUOTES (AC-1.2.1) */}
       {quotes.length > 0 && (
@@ -85,9 +108,9 @@ export default async function HomePage() {
               Press
             </h2>
             <div className="mt-8 grid gap-6 sm:grid-cols-3">
-              {quotes.map((q: any) => (
+              {quotes.map((q) => (
                 <blockquote key={q.id} className="rounded-card border border-border bg-background p-6">
-                  <p className="text-foreground/90">“{q.quote}”</p>
+                  <p className="text-foreground/90">&ldquo;{q.quote}&rdquo;</p>
                   <footer className="mt-4 text-sm text-muted">— {q.sourceName}</footer>
                 </blockquote>
               ))}

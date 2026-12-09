@@ -8,7 +8,7 @@ export const Releases: CollectionConfig = {
   admin: {
     useAsTitle: 'title',
     defaultColumns: ['title', 'releaseType', 'year', '_status'],
-    preview: (doc: any) => `/api/preview?collection=releases&id=${doc?.id}`,
+    preview: (doc: Record<string, unknown>) => `/api/preview?collection=releases&id=${doc?.id ?? ''}`,
   },
   access: {
     create: isOwnerOrEditor,

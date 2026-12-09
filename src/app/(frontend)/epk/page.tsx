@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { getPayloadClient } from '@/lib/payload'
+import { getPayloadSafe } from '@/lib/payload'
 
 export const revalidate = 3600
 
@@ -19,11 +19,19 @@ const KIND_LABELS: Record<string, string> = {
 }
 
 export default async function EpkPage() {
-  const payload = await getPayloadClient()
-  const [{ docs: assets }, { docs: quotes }] = await Promise.all([
-    payload.find({ collection: 'epkAssets', where: { _status: { equals: 'published' } }, limit: 50 }),
-    payload.find({ collection: 'pressQuotes', where: { _status: { equals: 'published' } }, limit: 20, sort: 'sortOrder' }),
-  ])
+  const payload = await getPayloadSafe()
+  let assets: unknown[] = []
+  let quotes: unknown[] = []
+  if (payload) {
+    try {
+      const [a, q] = await Promise.all([
+        payload.find({ collection: 'epkAssets', where: { _status: { equals: 'published' } }, limit: 50 }),
+        payload.find({ collection: 'pressQuotes', where: { _status: { equals: 'published' } }, limit: 20, sort: 'sortOrder' }),
+      ])
+      assets = a.docs
+      quotes = q.docs
+    } catch { /* render without DB data */ }
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-16">

@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { getPayloadClient } from '@/lib/payload'
+import { getPayloadSafe } from '@/lib/payload'
 import { EmbedFacade } from '@/components/site/EmbedFacade'
 import { WaveformPlayer } from '@/components/site/WaveformPlayer'
 import { ReleaseCard, type ReleaseCardData } from '@/components/site/ReleaseCard'
@@ -10,47 +10,72 @@ import { ReleaseCard, type ReleaseCardData } from '@/components/site/ReleaseCard
 export const revalidate = 3600
 
 async function getRelease(slug: string) {
-  const payload = await getPayloadClient()
-  const { docs } = await payload.find({
-    collection: 'releases',
-    where: { and: [{ slug: { equals: slug } }, { _status: { equals: 'published' } }] },
-    limit: 1,
-  })
-  return docs[0] as any
+  const payload = await getPayloadSafe()
+  if (!payload) return null
+  try {
+    const { docs } = await payload.find({
+      collection: 'releases',
+      where: { and: [{ slug: { equals: slug } }, { _status: { equals: 'published' } }] },
+      limit: 1,
+    })
+    return (docs[0] ?? null) as Record<string, unknown> | null
+  } catch {
+    return null
+  }
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
-  const release = await getRelease(slug)
-  if (!release) return {}
-  const title = release.seoTitle || release.title
+  const raw = await getRelease(slug)
+  if (!raw) return {}
+  type ReleaseMeta = { seoTitle?: string; title?: string; seoDescription?: string; year?: number; role?: string; label?: string; slug?: string; cover?: { url: string } | null }
+  const r = raw as unknown as ReleaseMeta
+  const title = r.seoTitle || r.title
   const description =
-    release.seoDescription ||
-    `${release.title} (${release.year}) — ${release.role}${release.label ? `, ${release.label}` : ''}.`
+    r.seoDescription ||
+    `${r.title ?? ''} (${r.year ?? ''}) — ${r.role ?? ''}${r.label ? `, ${r.label}` : ''}.`
   return {
     title,
     description,
-    alternates: { canonical: `/work/${release.slug}` },
+    alternates: { canonical: `/work/${r.slug}` },
     openGraph: {
       title,
       description,
-      images: release.cover?.url ? [release.cover.url] : undefined,
+      images: r.cover?.url ? [r.cover.url] : undefined,
     },
   }
 }
 
 export default async function ReleasePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const release = await getRelease(slug)
-  if (!release) notFound()
+  const releaseRaw = await getRelease(slug)
+  if (!releaseRaw) notFound()
 
-  const payload = await getPayloadClient()
-  const { docs: related } = await payload.find({
-    collection: 'releases',
-    where: { and: [{ _status: { equals: 'published' } }, { id: { not_equals: release.id } }] },
-    limit: 3,
-    sort: '-year',
-  })
+  type Release = {
+    id: string | number; slug: string; title: string; year: number; role: string
+    releaseType: string; label?: string; genre?: string
+    cover?: { url: string; alt?: string | null } | null
+    audioPreview?: { url: string; waveformPeaks?: number[] | null } | null
+    spotifyUrl?: string; youtubeUrl?: string; soundcloudUrl?: string
+    appleMusicUrl?: string; bandcampUrl?: string
+    tags?: { tag: string }[]
+    seoTitle?: string; seoDescription?: string
+  }
+  const release = releaseRaw as unknown as Release
+
+  const payload = await getPayloadSafe()
+  let related: ReleaseCardData[] = []
+  if (payload) {
+    try {
+      const { docs } = await payload.find({
+        collection: 'releases',
+        where: { and: [{ _status: { equals: 'published' } }, { id: { not_equals: release.id } }] },
+        limit: 3,
+        sort: '-year',
+      })
+      related = docs as unknown as ReleaseCardData[]
+    } catch { /* non-critical */ }
+  }
 
   const embeds: { label: string; url: string }[] = []
   if (release.spotifyUrl) embeds.push({ label: 'Spotify', url: release.spotifyUrl })
@@ -149,7 +174,7 @@ export default async function ReleasePage({ params }: { params: Promise<{ slug: 
             More work
           </h2>
           <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {(related as unknown as ReleaseCardData[]).map((r) => (
+            {related.map((r) => (
               <ReleaseCard key={r.id} release={r} />
             ))}
           </div>

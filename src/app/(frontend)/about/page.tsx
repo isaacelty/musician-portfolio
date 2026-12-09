@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import type { Metadata } from 'next'
-import { getPayloadClient } from '@/lib/payload'
+import { getPayloadSafe } from '@/lib/payload'
 
 export const revalidate = 3600
 
@@ -10,24 +10,31 @@ export const metadata: Metadata = {
   alternates: { canonical: '/about' },
 }
 
-type Bio = {
-  shortBio: string
-  longBio?: { root: any } | null
-  photo?: { url: string; alt?: string | null } | null
-  timeline?: { year: string; highlight: string }[]
-  awards?: { year: string; title: string; organization?: string | null }[]
-}
+type RichTextNode = { text?: string; type?: string; children?: RichTextNode[]; tag?: string }
 
-function richTextToPlainText(node: any): string {
+function richTextToPlainText(node: RichTextNode): string {
   if (!node) return ''
   if (node.text) return node.text
   return (node.children ?? []).map(richTextToPlainText).join(node.type === 'listitem' ? '\n- ' : ' ')
 }
 
+type Bio = {
+  shortBio: string
+  longBio?: { root: RichTextNode } | null
+  photo?: { url: string; alt?: string | null } | null
+  timeline?: { year: string; highlight: string }[]
+  awards?: { year: string; title: string; organization?: string | null }[]
+}
+
 export default async function AboutPage() {
-  const payload = await getPayloadClient()
-  const { docs } = await payload.find({ collection: 'bioContent', limit: 1 })
-  const bio = (docs[0] ?? null) as unknown as Bio | null
+  const payload = await getPayloadSafe()
+  let bio: Bio | null = null
+  if (payload) {
+    try {
+      const { docs } = await payload.find({ collection: 'bioContent', limit: 1 })
+      bio = (docs[0] ?? null) as unknown as Bio | null
+    } catch { /* render without DB data */ }
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-16">

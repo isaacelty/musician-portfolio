@@ -142,8 +142,8 @@ export function WorkBrowser({ items }: { items: WorkItem[] }) {
       </p>
 
       <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((r) => (
-          <ReleaseCard key={r.id} release={r as any} />
+        {filtered.map(({ tags: _tags, ...r }) => (
+          <ReleaseCard key={r.id} release={r} />
         ))}
       </div>
 

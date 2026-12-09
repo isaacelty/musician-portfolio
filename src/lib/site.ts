@@ -1,4 +1,4 @@
-import { getPayloadClient } from './payload'
+import { getPayloadSafe } from './payload'
 
 export type SiteSettings = {
   id: number
@@ -29,19 +29,20 @@ const DEFAULTS: SiteSettings = {
   ],
   socials: [],
   footer: {
-    blurb: 'Producer & CMO at Natgas.',
+    blurb: 'Producer & CMO at Natgas. Records that move culture.',
     copyright: `© ${new Date().getFullYear()} Elty The RP`,
     contactEmail: 'booking@eltytherp.com',
   },
 }
 
 export const getSiteSettings = async (): Promise<SiteSettings> => {
+  const payload = await getPayloadSafe()
+  if (!payload) return DEFAULTS
   try {
-    const payload = await getPayloadClient()
     const { docs } = await payload.find({ collection: 'siteSettings', limit: 1 })
     if (docs[0]) return docs[0] as unknown as SiteSettings
   } catch {
-    // DB unavailable (e.g. during build without DB) — fall back to defaults
+    // DB reachable but query failed — fall back gracefully
   }
   return DEFAULTS
 }

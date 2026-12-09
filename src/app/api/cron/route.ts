@@ -26,16 +26,15 @@ export async function GET(req: NextRequest) {
 
   let published = 0
   for (const doc of scheduled) {
-    const anyDoc = doc as any
-    if (anyDoc.publishAt) {
+    const release = doc as { id: string | number; publishAt?: string; slug?: string }
+    if (release.publishAt) {
       await payload.update({
         collection: 'releases',
-        id: anyDoc.id,
+        id: release.id,
         draft: true,
         data: { _status: 'published' },
       })
-      const slug = anyDoc.slug ?? ''
-      if (slug) revalidatePath(`/work/${slug}`)
+      if (release.slug) revalidatePath(`/work/${release.slug}`)
       revalidatePath('/work')
       published++
     }

@@ -7,8 +7,8 @@ export const revalidateAfterChange = async ({
   previousDoc,
   collection,
 }: {
-  doc: Record<string, any>
-  previousDoc?: Record<string, any>
+  doc: Record<string, unknown>
+  previousDoc?: Record<string, unknown>
   collection?: { slug: string }
 }) => {
   const slug = collection?.slug
@@ -17,7 +17,7 @@ export const revalidateAfterChange = async ({
   const wasPublished = previousDoc?._status === 'published'
   if (!nowPublished && !wasPublished) return
 
-  const routes = routesForCollection(slug, doc)
+  const routes = routesForCollection(slug, doc as { slug?: string })
   for (const route of routes) {
     try {
       revalidatePath(route)

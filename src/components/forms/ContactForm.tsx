@@ -42,7 +42,7 @@ export function ContactForm() {
     setServerError('')
     try {
       const token =
-        (window as any).turnstile?.getResponse?.() ||
+        (window as Window & { turnstile?: { getResponse?: () => string } }).turnstile?.getResponse?.() ||
         document.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value ||
         ''
       const res = await fetch('/api/contact', {

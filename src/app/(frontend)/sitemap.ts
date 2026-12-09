@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next'
-import { getPayloadClient } from '@/lib/payload'
+import { getPayloadSafe } from '@/lib/payload'
 
 export const revalidate = 3600
 
@@ -13,22 +13,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/contact`, changeFrequency: 'yearly', priority: 0.7 },
   ]
   try {
-    const payload = await getPayloadClient()
-    const { docs: releases } = await payload.find({
-      collection: 'releases',
-      where: { _status: { equals: 'published' } },
-      limit: 500,
-    })
-    for (const r of releases as any[]) {
-      entries.push({ url: `${base}/work/${r.slug}`, changeFrequency: 'monthly', priority: 0.8 })
-    }
-    const { docs: pages } = await payload.find({
-      collection: 'pages',
-      where: { _status: { equals: 'published' } },
-      limit: 100,
-    })
-    for (const p of pages as any[]) {
-      entries.push({ url: `${base}/${p.slug}`, changeFrequency: 'yearly', priority: 0.3 })
+    const payload = await getPayloadSafe()
+    if (payload) {
+      const { docs: releases } = await payload.find({
+        collection: 'releases',
+        where: { _status: { equals: 'published' } },
+        limit: 500,
+      })
+      for (const r of releases as Array<{ slug?: string }>) {
+        entries.push({ url: `${base}/work/${r.slug}`, changeFrequency: 'monthly', priority: 0.8 })
+      }
+      const { docs: pages } = await payload.find({
+        collection: 'pages',
+        where: { _status: { equals: 'published' } },
+        limit: 100,
+      })
+      for (const p of pages as Array<{ slug?: string }>) {
+        entries.push({ url: `${base}/${p.slug}`, changeFrequency: 'yearly', priority: 0.3 })
+      }
     }
   } catch {
     // DB not reachable at build time — static routes only

@@ -46,7 +46,7 @@ export const Media: CollectionConfig = {
       async ({ data, req }) => {
         const file = req.files?.file
         const single = Array.isArray(file) ? file[0] : file
-        const mime: string = (data?.mimeType as string) || single?.mimetype || 'image'
+        const mime: string = (data?.mimeType as string) || (single as { mimetype?: string } | undefined)?.mimetype || 'image'
         data.kind = mime.startsWith('audio') ? 'audio' : mime.startsWith('image') ? 'image' : 'document'
         if (data.kind === 'image') {
           if (!data.alt || !String(data.alt).trim()) {
