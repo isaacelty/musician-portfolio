@@ -57,9 +57,15 @@ export default buildConfig({
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: postgresAdapter({
-    pool: { connectionString: process.env.DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5433/elty' },
-    // Dev: schema auto-push. Prod: use `payload migrate` (CI/deploy step).
-    push: process.env.NODE_ENV !== 'production',
+    pool: {
+      connectionString: process.env.DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5433/elty',
+      // Supabase and most hosted Postgres providers require SSL
+      ssl: process.env.DATABASE_URL?.includes('supabase.co') || process.env.DATABASE_SSL === 'true'
+        ? { rejectUnauthorized: false }
+        : false,
+    },
+    // Dev: schema auto-push. Prod: also auto-push on first deploy (Supabase/Neon have empty DBs).
+    push: true,
   }),
   telemetry: false,
   upload: {
