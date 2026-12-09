@@ -1,0 +1,31 @@
+# dependencies
+node_modules/
+
+# build output
+.next/
+out/
+dist/
+
+# env files (never commit secrets)
+.env
+.env.local
+.env.production
+
+# local postgres data
+.pgdata/
+pg.log
+
+# logs
+*.log
+npm-debug.log*
+
+# runtime artifacts
+.DS_Store
+*.pem
+coverage/
+
+# Vercel
+.vercel
+
+# Payload generated types (regenerated at build)
+src/payload-types.ts
